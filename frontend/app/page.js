@@ -8,11 +8,9 @@ export default function Home() {
   const [notes, setNotes] = useState([]);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // Get all notes
   const fetchNotes = async () => {
     try {
       setError("");
@@ -20,94 +18,75 @@ export default function Home() {
       const response = await fetch(`${API_URL}/api/notes`);
 
       if (!response.ok) {
-        throw new Error("Failed to fetch notes");
+        throw new Error("Failed to load notes");
       }
 
       const data = await response.json();
       setNotes(data);
     } catch (err) {
-      console.error(err);
       setError("Could not connect to the backend.");
-    } finally {
-      setLoading(false);
+      console.error(err);
     }
   };
 
-  // Load notes when page opens
   useEffect(() => {
     fetchNotes();
   }, []);
 
-  // Create a new note
   const addNote = async (e) => {
     e.preventDefault();
 
     if (!title.trim() || !content.trim()) {
-      alert("Please enter both title and content.");
       return;
     }
 
     try {
-      setSaving(true);
+      setLoading(true);
       setError("");
 
       const response = await fetch(`${API_URL}/api/notes`, {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
+          "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          title: title.trim(),
-          content: content.trim(),
-        }),
+          title,
+          content
+        })
       });
 
       if (!response.ok) {
-        throw new Error("Failed to create note");
+        throw new Error("Failed to add note");
       }
 
-      const newNote = await response.json();
-
-      setNotes((currentNotes) => [...currentNotes, newNote]);
-
-      // Clear form
       setTitle("");
       setContent("");
+
+      await fetchNotes();
     } catch (err) {
+      setError("Could not add the note.");
       console.error(err);
-      setError("Could not save the note.");
     } finally {
-      setSaving(false);
+      setLoading(false);
     }
   };
 
-  // Delete a note
   const deleteNote = async (id) => {
-    const confirmDelete = window.confirm(
-      "Are you sure you want to delete this note?"
-    );
-
-    if (!confirmDelete) {
-      return;
-    }
-
     try {
       setError("");
 
       const response = await fetch(`${API_URL}/api/notes/${id}`, {
-        method: "DELETE",
+        method: "DELETE"
       });
 
       if (!response.ok) {
         throw new Error("Failed to delete note");
       }
 
-      setNotes((currentNotes) =>
-        currentNotes.filter((note) => note.id !== id)
-      );
+      await fetchNotes();
     } catch (err) {
-      console.error(err);
       setError("Could not delete the note.");
+      console.error(err);
     }
   };
 
@@ -115,226 +94,149 @@ export default function Home() {
     <main
       style={{
         minHeight: "100vh",
-        background: "#f4f7fb",
         padding: "40px 20px",
-        fontFamily: "Arial, sans-serif",
+        background: "#f5f7fb",
+        fontFamily: "Arial, sans-serif"
       }}
     >
       <div
         style={{
-          maxWidth: "900px",
-          margin: "0 auto",
+          maxWidth: "800px",
+          margin: "0 auto"
         }}
       >
-        {/* Header */}
-        <div
+        <h1
           style={{
-            textAlign: "center",
-            marginBottom: "35px",
+            fontSize: "42px",
+            marginBottom: "8px"
           }}
         >
-          <h1
-            style={{
-              fontSize: "42px",
-              marginBottom: "10px",
-              color: "#222",
-            }}
-          >
-            QuickNotes
-          </h1>
+          QuickNotes
+        </h1>
 
-          <p
-            style={{
-              color: "#666",
-              fontSize: "18px",
-            }}
-          >
-            Create, view and delete your notes
-          </p>
-        </div>
+        <p
+          style={{
+            color: "#666",
+            marginBottom: "30px"
+          }}
+        >
+          Your simple online notes app
+        </p>
 
-        {/* Create Note Form */}
-        <section
+        <form
+          onSubmit={addNote}
           style={{
             background: "white",
             padding: "25px",
             borderRadius: "12px",
-            boxShadow: "0 4px 15px rgba(0,0,0,0.08)",
             marginBottom: "30px",
+            boxShadow: "0 2px 10px rgba(0,0,0,0.08)"
           }}
         >
-          <h2
+          <input
+            type="text"
+            placeholder="Note title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
             style={{
-              marginTop: 0,
-              color: "#222",
+              width: "100%",
+              padding: "12px",
+              marginBottom: "12px",
+              border: "1px solid #ddd",
+              borderRadius: "8px",
+              fontSize: "16px",
+              boxSizing: "border-box"
+            }}
+          />
+
+          <textarea
+            placeholder="Write your note..."
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            rows="5"
+            style={{
+              width: "100%",
+              padding: "12px",
+              marginBottom: "12px",
+              border: "1px solid #ddd",
+              borderRadius: "8px",
+              fontSize: "16px",
+              resize: "vertical",
+              boxSizing: "border-box"
+            }}
+          />
+
+          <button
+            type="submit"
+            disabled={loading}
+            style={{
+              padding: "12px 20px",
+              border: "none",
+              borderRadius: "8px",
+              background: "#111827",
+              color: "white",
+              cursor: "pointer",
+              fontSize: "16px"
             }}
           >
-            Create a New Note
-          </h2>
+            {loading ? "Adding..." : "Add Note"}
+          </button>
+        </form>
 
-          <form onSubmit={addNote}>
-            <input
-              type="text"
-              placeholder="Note title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              style={{
-                width: "100%",
-                padding: "13px",
-                marginBottom: "15px",
-                border: "1px solid #ccc",
-                borderRadius: "8px",
-                fontSize: "16px",
-                boxSizing: "border-box",
-              }}
-            />
-
-            <textarea
-              placeholder="Write your note here..."
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              rows="5"
-              style={{
-                width: "100%",
-                padding: "13px",
-                marginBottom: "15px",
-                border: "1px solid #ccc",
-                borderRadius: "8px",
-                fontSize: "16px",
-                resize: "vertical",
-                boxSizing: "border-box",
-              }}
-            />
-
-            <button
-              type="submit"
-              disabled={saving}
-              style={{
-                background: saving ? "#999" : "#2563eb",
-                color: "white",
-                border: "none",
-                padding: "13px 22px",
-                borderRadius: "8px",
-                fontSize: "16px",
-                cursor: saving ? "not-allowed" : "pointer",
-              }}
-            >
-              {saving ? "Saving..." : "Add Note"}
-            </button>
-          </form>
-        </section>
-
-        {/* Error Message */}
         {error && (
-          <div
+          <p
             style={{
-              background: "#ffe5e5",
-              color: "#c62828",
-              padding: "15px",
-              borderRadius: "8px",
-              marginBottom: "20px",
+              color: "red",
+              marginBottom: "20px"
             }}
           >
             {error}
-          </div>
+          </p>
         )}
 
-        {/* Notes Section */}
-        <section>
-          <h2
-            style={{
-              color: "#222",
-              marginBottom: "20px",
-            }}
-          >
-            My Notes
-          </h2>
+        <h2>My Notes</h2>
 
-          {loading ? (
-            <p style={{ color: "#666" }}>Loading notes...</p>
-          ) : notes.length === 0 ? (
+        {notes.length === 0 ? (
+          <p style={{ color: "#666" }}>No notes yet.</p>
+        ) : (
+          notes.map((note) => (
             <div
+              key={note.id}
               style={{
                 background: "white",
-                padding: "30px",
+                padding: "20px",
                 borderRadius: "12px",
-                textAlign: "center",
-                boxShadow: "0 4px 15px rgba(0,0,0,0.06)",
+                marginBottom: "15px",
+                boxShadow: "0 2px 10px rgba(0,0,0,0.08)"
               }}
             >
+              <h3>{note.title}</h3>
+
               <p
                 style={{
-                  color: "#666",
-                  fontSize: "17px",
+                  whiteSpace: "pre-wrap",
+                  color: "#444"
                 }}
               >
-                No notes yet. Create your first note above!
+                {note.content}
               </p>
-            </div>
-          ) : (
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns:
-                  "repeat(auto-fit, minmax(260px, 1fr))",
-                gap: "20px",
-              }}
-            >
-              {notes.map((note) => (
-                <div
-                  key={note.id}
-                  style={{
-                    background: "white",
-                    padding: "20px",
-                    borderRadius: "12px",
-                    boxShadow: "0 4px 15px rgba(0,0,0,0.08)",
-                    display: "flex",
-                    flexDirection: "column",
-                    minHeight: "180px",
-                  }}
-                >
-                  <h3
-                    style={{
-                      marginTop: 0,
-                      marginBottom: "10px",
-                      color: "#222",
-                      fontSize: "21px",
-                    }}
-                  >
-                    {note.title}
-                  </h3>
 
-                  <p
-                    style={{
-                      color: "#555",
-                      lineHeight: "1.6",
-                      whiteSpace: "pre-wrap",
-                      flex: 1,
-                    }}
-                  >
-                    {note.content}
-                  </p>
-
-                  <button
-                    onClick={() => deleteNote(note.id)}
-                    style={{
-                      background: "#dc2626",
-                      color: "white",
-                      border: "none",
-                      padding: "10px 15px",
-                      borderRadius: "7px",
-                      cursor: "pointer",
-                      fontSize: "14px",
-                      alignSelf: "flex-start",
-                    }}
-                  >
-                    Delete
-                  </button>
-                </div>
-              ))}
+              <button
+                onClick={() => deleteNote(note.id)}
+                style={{
+                  padding: "8px 14px",
+                  border: "none",
+                  borderRadius: "6px",
+                  background: "#dc2626",
+                  color: "white",
+                  cursor: "pointer"
+                }}
+              >
+                Delete
+              </button>
             </div>
-          )}
-        </section>
+          ))
+        )}
       </div>
     </main>
   );
