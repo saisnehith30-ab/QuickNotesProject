@@ -1,38 +1,40 @@
 const express = require("express");
 const cors = require("cors");
 const fs = require("fs");
+const path = require("path");
 
 const app = express();
 
+// Middleware
 app.use(cors());
 app.use(express.json());
 
-const PORT = 5000;
-const FILE = "./notes.json";
+// Notes file
+const notesFile = path.join(__dirname, "notes.json");
 
-// Read notes from notes.json
+// Make sure notes.json exists
+if (!fs.existsSync(notesFile)) {
+  fs.writeFileSync(notesFile, "[]");
+}
+
+// Read notes from file
 function readNotes() {
   try {
-    const data = fs.readFileSync(FILE, "utf8");
-
-    if (!data.trim()) {
-      return [];
-    }
-
+    const data = fs.readFileSync(notesFile, "utf8");
     return JSON.parse(data);
   } catch (error) {
     return [];
   }
 }
 
-// Save notes to notes.json
+// Save notes to file
 function saveNotes(notes) {
-  fs.writeFileSync(FILE, JSON.stringify(notes, null, 2));
+  fs.writeFileSync(notesFile, JSON.stringify(notes, null, 2));
 }
 
-// Test route
+// Home route
 app.get("/", (req, res) => {
-  res.send("Backend Running Successfully!");
+  res.send("QuickNotes Backend Running Successfully!");
 });
 
 // GET all notes
@@ -41,13 +43,13 @@ app.get("/api/notes", (req, res) => {
   res.json(notes);
 });
 
-// POST a new note
+// CREATE a note
 app.post("/api/notes", (req, res) => {
   const { title, content } = req.body;
 
   if (!title || !content) {
     return res.status(400).json({
-      message: "Title and content are required"
+      message: "Title and content are required",
     });
   }
 
@@ -55,8 +57,8 @@ app.post("/api/notes", (req, res) => {
 
   const newNote = {
     id: Date.now(),
-    title: title,
-    content: content
+    title,
+    content,
   };
 
   notes.push(newNote);
@@ -65,77 +67,58 @@ app.post("/api/notes", (req, res) => {
   res.status(201).json(newNote);
 });
 
-// DELETE a note
-app.delete("/api/notes/:id", (req, res) => {
-  const id = Number(req.params.id);
+// UPDATE a note
+app.put("/api/notes/:id", (req, res) => {
+  const noteId = Number(req.params.id);
+  const { title, content } = req.body;
 
   const notes = readNotes();
 
-  const noteIndex = notes.findIndex(note => note.id === id);
+  const noteIndex = notes.findIndex((note) => note.id === noteId);
 
   if (noteIndex === -1) {
     return res.status(404).json({
-      message: "Note not found"
+      message: "Note not found",
     });
   }
 
-  const deletedNote = notes.splice(noteIndex, 1);
+  notes[noteIndex] = {
+    ...notes[noteIndex],
+    title: title ?? notes[noteIndex].title,
+    content: content ?? notes[noteIndex].content,
+  };
 
   saveNotes(notes);
+
+  res.json(notes[noteIndex]);
+});
+
+// DELETE a note
+app.delete("/api/notes/:id", (req, res) => {
+  const noteId = Number(req.params.id);
+
+  const notes = readNotes();
+
+  const noteExists = notes.some((note) => note.id === noteId);
+
+  if (!noteExists) {
+    return res.status(404).json({
+      message: "Note not found",
+    });
+  }
+
+  const updatedNotes = notes.filter((note) => note.id !== noteId);
+
+  saveNotes(updatedNotes);
 
   res.json({
     message: "Note deleted successfully",
-    note: deletedNote[0]
   });
 });
-// UPDATE a note
-app.put("/api/notes/:id", (req, res) => {
-  const id = Number(req.params.id);
-  const { title, content } = req.body;
 
-  const notes = readNotes();
+// Server
+const PORT = process.env.PORT || 5000;
 
-  const noteIndex = notes.findIndex((note) => note.id === id);
-
-  if (noteIndex === -1) {
-    return res.status(404).json({
-      message: "Note not found",
-    });
-  }
-
-  notes[noteIndex].title = title;
-  notes[noteIndex].content = content;
-
-  saveNotes(notes);
-
-  res.json(notes[noteIndex]);
-});
- // UPDATE a note
-app.put("/api/notes/:id", (req, res) => {
-  const id = Number(req.params.id);
-  const { title, content } = req.body;
-
-  const notes = readNotes();
-
-  const noteIndex = notes.findIndex(
-    (note) => note.id === id
-  );
-
-  if (noteIndex === -1) {
-    return res.status(404).json({
-      message: "Note not found",
-    });
-  }
-
-  notes[noteIndex].title = title;
-  notes[noteIndex].content = content;
-
-  saveNotes(notes);
-
-  res.json(notes[noteIndex]);
-});
-
-// Start server
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`Server running on port ${PORT}`);
 });
