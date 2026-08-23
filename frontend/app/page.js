@@ -2,45 +2,32 @@
 
 import { useEffect, useState } from "react";
 
-import Navbar from "../components/Navbar";
-import NoteForm from "../components/NoteForm";
-import NoteCard from "../components/NoteCard";
-import SearchBar from "../components/SearchBar";
+const API_URL = "https://quicknotes-backend-irle.onrender.com";
 
 export default function Home() {
   const [notes, setNotes] = useState([]);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
-  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  // ==========================================
-  // GET ALL NOTES
-  // ==========================================
-
+  // Get all notes
   const fetchNotes = async () => {
-    setLoading(true);
-    setError("");
-
     try {
-      const response = await fetch(
-        "http://localhost:5000/api/notes"
-      );
+      setError("");
+
+      const response = await fetch(`${API_URL}/api/notes`);
 
       if (!response.ok) {
         throw new Error("Failed to fetch notes");
       }
 
       const data = await response.json();
-
       setNotes(data);
-    } catch (error) {
-      console.error("Error fetching notes:", error);
-
-      setError(
-        "Unable to connect to the backend server. Make sure the backend is running."
-      );
+    } catch (err) {
+      console.error(err);
+      setError("Could not connect to the backend.");
     } finally {
       setLoading(false);
     }
@@ -51,14 +38,9 @@ export default function Home() {
     fetchNotes();
   }, []);
 
-  // ==========================================
-  // CREATE NOTE
-  // ==========================================
-
-  const addNote = async (event) => {
-    event.preventDefault();
-
-    setError("");
+  // Create a new note
+  const addNote = async (e) => {
+    e.preventDefault();
 
     if (!title.trim() || !content.trim()) {
       alert("Please enter both title and content.");
@@ -66,255 +48,294 @@ export default function Home() {
     }
 
     try {
-      const response = await fetch(
-        "http://localhost:5000/api/notes",
-        {
-          method: "POST",
+      setSaving(true);
+      setError("");
 
-          headers: {
-            "Content-Type": "application/json",
-          },
-
-          body: JSON.stringify({
-            title: title,
-            content: content,
-          }),
-        }
-      );
+      const response = await fetch(`${API_URL}/api/notes`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          title: title.trim(),
+          content: content.trim(),
+        }),
+      });
 
       if (!response.ok) {
-        throw new Error("Failed to add note");
+        throw new Error("Failed to create note");
       }
+
+      const newNote = await response.json();
+
+      setNotes((currentNotes) => [...currentNotes, newNote]);
 
       // Clear form
       setTitle("");
       setContent("");
-
-      // Reload notes
-      fetchNotes();
-    } catch (error) {
-      console.error("Error adding note:", error);
-
-      setError("Unable to add note.");
+    } catch (err) {
+      console.error(err);
+      setError("Could not save the note.");
+    } finally {
+      setSaving(false);
     }
   };
 
-  // ==========================================
-  // DELETE NOTE
-  // ==========================================
-
+  // Delete a note
   const deleteNote = async (id) => {
-    const confirmed = window.confirm(
+    const confirmDelete = window.confirm(
       "Are you sure you want to delete this note?"
     );
 
-    if (!confirmed) {
+    if (!confirmDelete) {
       return;
     }
 
-    setError("");
-
     try {
-      const response = await fetch(
-        `http://localhost:5000/api/notes/${id}`,
-        {
-          method: "DELETE",
-        }
-      );
+      setError("");
+
+      const response = await fetch(`${API_URL}/api/notes/${id}`, {
+        method: "DELETE",
+      });
 
       if (!response.ok) {
         throw new Error("Failed to delete note");
       }
 
-      // Reload notes
-      fetchNotes();
-    } catch (error) {
-      console.error("Error deleting note:", error);
-
-      setError("Unable to delete note.");
-    }
-  };
-
-  // ==========================================
-  // EDIT / UPDATE NOTE
-  // ==========================================
-
-  const editNote = async (note) => {
-    const newTitle = window.prompt(
-      "Enter new title:",
-      note.title
-    );
-
-    // User clicked Cancel
-    if (newTitle === null) {
-      return;
-    }
-
-    const newContent = window.prompt(
-      "Enter new content:",
-      note.content
-    );
-
-    // User clicked Cancel
-    if (newContent === null) {
-      return;
-    }
-
-    // Empty validation
-    if (!newTitle.trim() || !newContent.trim()) {
-      alert("Title and content cannot be empty.");
-      return;
-    }
-
-    setError("");
-
-    try {
-      const response = await fetch(
-        `http://localhost:5000/api/notes/${note.id}`,
-        {
-          method: "PUT",
-
-          headers: {
-            "Content-Type": "application/json",
-          },
-
-          body: JSON.stringify({
-            title: newTitle,
-            content: newContent,
-          }),
-        }
+      setNotes((currentNotes) =>
+        currentNotes.filter((note) => note.id !== id)
       );
-
-      if (!response.ok) {
-        throw new Error("Failed to update note");
-      }
-
-      // Reload notes
-      fetchNotes();
-    } catch (error) {
-      console.error("Error updating note:", error);
-
-      setError("Unable to update note.");
+    } catch (err) {
+      console.error(err);
+      setError("Could not delete the note.");
     }
   };
-
-  // ==========================================
-  // SEARCH NOTES
-  // ==========================================
-
-  const filteredNotes = notes.filter((note) => {
-    const searchText = search.toLowerCase();
-
-    return (
-      note.title.toLowerCase().includes(searchText) ||
-      note.content.toLowerCase().includes(searchText)
-    );
-  });
-
-  // ==========================================
-  // PAGE UI
-  // ==========================================
 
   return (
-    <>
-      {/* NAVBAR */}
+    <main
+      style={{
+        minHeight: "100vh",
+        background: "#f4f7fb",
+        padding: "40px 20px",
+        fontFamily: "Arial, sans-serif",
+      }}
+    >
+      <div
+        style={{
+          maxWidth: "900px",
+          margin: "0 auto",
+        }}
+      >
+        {/* Header */}
+        <div
+          style={{
+            textAlign: "center",
+            marginBottom: "35px",
+          }}
+        >
+          <h1
+            style={{
+              fontSize: "42px",
+              marginBottom: "10px",
+              color: "#222",
+            }}
+          >
+            QuickNotes
+          </h1>
 
-      <Navbar />
+          <p
+            style={{
+              color: "#666",
+              fontSize: "18px",
+            }}
+          >
+            Create, view and delete your notes
+          </p>
+        </div>
 
-      <main>
-        {/* TITLE */}
+        {/* Create Note Form */}
+        <section
+          style={{
+            background: "white",
+            padding: "25px",
+            borderRadius: "12px",
+            boxShadow: "0 4px 15px rgba(0,0,0,0.08)",
+            marginBottom: "30px",
+          }}
+        >
+          <h2
+            style={{
+              marginTop: 0,
+              color: "#222",
+            }}
+          >
+            Create a New Note
+          </h2>
 
-        <h1>📝 Quick Notes</h1>
+          <form onSubmit={addNote}>
+            <input
+              type="text"
+              placeholder="Note title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              style={{
+                width: "100%",
+                padding: "13px",
+                marginBottom: "15px",
+                border: "1px solid #ccc",
+                borderRadius: "8px",
+                fontSize: "16px",
+                boxSizing: "border-box",
+              }}
+            />
 
-        <p className="subtitle">
-          Keep your thoughts organized in one place
-        </p>
+            <textarea
+              placeholder="Write your note here..."
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              rows="5"
+              style={{
+                width: "100%",
+                padding: "13px",
+                marginBottom: "15px",
+                border: "1px solid #ccc",
+                borderRadius: "8px",
+                fontSize: "16px",
+                resize: "vertical",
+                boxSizing: "border-box",
+              }}
+            />
 
-        {/* ERROR MESSAGE */}
+            <button
+              type="submit"
+              disabled={saving}
+              style={{
+                background: saving ? "#999" : "#2563eb",
+                color: "white",
+                border: "none",
+                padding: "13px 22px",
+                borderRadius: "8px",
+                fontSize: "16px",
+                cursor: saving ? "not-allowed" : "pointer",
+              }}
+            >
+              {saving ? "Saving..." : "Add Note"}
+            </button>
+          </form>
+        </section>
 
+        {/* Error Message */}
         {error && (
-          <div className="error">
+          <div
+            style={{
+              background: "#ffe5e5",
+              color: "#c62828",
+              padding: "15px",
+              borderRadius: "8px",
+              marginBottom: "20px",
+            }}
+          >
             {error}
           </div>
         )}
 
-        {/* CREATE NOTE FORM */}
+        {/* Notes Section */}
+        <section>
+          <h2
+            style={{
+              color: "#222",
+              marginBottom: "20px",
+            }}
+          >
+            My Notes
+          </h2>
 
-        <NoteForm
-          title={title}
-          content={content}
-          setTitle={setTitle}
-          setContent={setContent}
-          onSubmit={addNote}
-        />
+          {loading ? (
+            <p style={{ color: "#666" }}>Loading notes...</p>
+          ) : notes.length === 0 ? (
+            <div
+              style={{
+                background: "white",
+                padding: "30px",
+                borderRadius: "12px",
+                textAlign: "center",
+                boxShadow: "0 4px 15px rgba(0,0,0,0.06)",
+              }}
+            >
+              <p
+                style={{
+                  color: "#666",
+                  fontSize: "17px",
+                }}
+              >
+                No notes yet. Create your first note above!
+              </p>
+            </div>
+          ) : (
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns:
+                  "repeat(auto-fit, minmax(260px, 1fr))",
+                gap: "20px",
+              }}
+            >
+              {notes.map((note) => (
+                <div
+                  key={note.id}
+                  style={{
+                    background: "white",
+                    padding: "20px",
+                    borderRadius: "12px",
+                    boxShadow: "0 4px 15px rgba(0,0,0,0.08)",
+                    display: "flex",
+                    flexDirection: "column",
+                    minHeight: "180px",
+                  }}
+                >
+                  <h3
+                    style={{
+                      marginTop: 0,
+                      marginBottom: "10px",
+                      color: "#222",
+                      fontSize: "21px",
+                    }}
+                  >
+                    {note.title}
+                  </h3>
 
-        {/* NOTES SECTION */}
+                  <p
+                    style={{
+                      color: "#555",
+                      lineHeight: "1.6",
+                      whiteSpace: "pre-wrap",
+                      flex: 1,
+                    }}
+                  >
+                    {note.content}
+                  </p>
 
-        <h2>
-          My Notes ({notes.length})
-        </h2>
-
-        {/* SEARCH */}
-
-        <SearchBar
-          search={search}
-          setSearch={setSearch}
-        />
-
-        {/* LOADING */}
-
-        {loading ? (
-          <p className="loading">
-            Loading notes...
-          </p>
-        ) : filteredNotes.length === 0 ? (
-          /* NO NOTES */
-
-          <p className="empty-message">
-            {search
-              ? "No matching notes found."
-              : "No notes available. Create your first note!"}
-          </p>
-        ) : (
-          /* NOTES */
-
-          <div className="notes-grid">
-            {filteredNotes.map((note) => (
-              <NoteCard
-                key={note.id}
-                note={note}
-                onEdit={editNote}
-                onDelete={deleteNote}
-              />
-            ))}
-          </div>
-        )}
-
-        {/* ABOUT SECTION */}
-
-        <section
-          id="about"
-          className="about-section"
-        >
-          <h2>About QuickNotes</h2>
-
-          <p>
-            QuickNotes is a simple note management
-            application that allows users to create,
-            view, edit, search and delete notes.
-          </p>
-
-          <p>
-            This project uses Next.js for the frontend
-            and Node.js with Express for the backend.
-          </p>
-
-          <p>
-            Notes are stored in a JSON file on the
-            backend.
-          </p>
+                  <button
+                    onClick={() => deleteNote(note.id)}
+                    style={{
+                      background: "#dc2626",
+                      color: "white",
+                      border: "none",
+                      padding: "10px 15px",
+                      borderRadius: "7px",
+                      cursor: "pointer",
+                      fontSize: "14px",
+                      alignSelf: "flex-start",
+                    }}
+                  >
+                    Delete
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
-      </main>
-    </>
+      </div>
+    </main>
   );
 }
