@@ -2,7 +2,8 @@
   {
     "id": 1787148638946,
     "title": "My First Note",
-    "content": "This is my first Quick Notes project note"
+    "content": "This is my first Quick Notes project note...",
+    "updatedAt": "2026-09-18T13:15:10.744Z"
   },
   {
     "id": 1787155829011,
@@ -12,6 +13,7 @@
   {
     "id": 1787159519468,
     "title": "AI notes 1",
-    "content": "this is my major project"
+    "content": "this is my major project.",
+    "updatedAt": "2026-09-18T13:14:49.662Z"
   }
 ]
